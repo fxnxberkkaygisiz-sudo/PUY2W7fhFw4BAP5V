@@ -57,6 +57,7 @@ export async function sendMailAction(
   // Mailgun ile gönder (düz metin — HTML şablon yok)
   let status: "delivered" | "failed" = "delivered";
   let mailgunId: string | null = null;
+  let sendError = "";
   try {
     const res = await sendMail({
       fromName: addr.name || addr.address,
@@ -71,6 +72,11 @@ export async function sendMailAction(
     mailgunId = res.id || null;
   } catch (e) {
     status = "failed";
+    // Mailgun.js hatasında message/details/status alanları olabilir
+    const err = e as { message?: string; details?: string; status?: number };
+    sendError = err.details || err.message || String(e);
+    if (err.status) sendError = `${sendError} (HTTP ${err.status})`;
+    console.error("Mailgun gönderim hatası:", sendError, e);
   }
 
   const nowIso = new Date().toISOString();
@@ -118,7 +124,10 @@ export async function sendMailAction(
   if (msgErr) return { ok: false, error: "İleti kaydedilemedi." };
 
   if (status === "failed") {
-    return { ok: false, error: "E-posta gönderilemedi (Mailgun). Taslak olarak kaydedildi sayılmaz; iletiler listesinde 'Gönderilemedi' görünür." };
+    return {
+      ok: false,
+      error: `E-posta gönderilemedi (Mailgun): ${sendError || "bilinmeyen hata"}`,
+    };
   }
   return { ok: true, threadId };
 }
