@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { sendMail } from "@/lib/mailgun";
-import { renderMailHtml } from "@/lib/template";
 import { EMAIL_RE } from "@/lib/mail-helpers";
 
 export interface SendActionInput {
@@ -54,11 +53,8 @@ export async function sendMailAction(
 
   const subject = (input.subject || "").trim() || "(konu yok)";
   const body = input.body || "";
-  const html = addr.use_template
-    ? renderMailHtml(subject, body, { signature: addr.signature })
-    : null;
 
-  // Mailgun ile gönder
+  // Mailgun ile gönder (düz metin — HTML şablon yok)
   let status: "delivered" | "failed" = "delivered";
   let mailgunId: string | null = null;
   try {
@@ -70,7 +66,6 @@ export async function sendMailAction(
       bcc: input.bcc?.filter((x) => EMAIL_RE.test(x)),
       subject,
       text: body,
-      html,
       replyTo: addr.address,
     });
     mailgunId = res.id || null;
@@ -115,7 +110,7 @@ export async function sendMailAction(
     from_name: addr.name || addr.address,
     to_email: to,
     body_text: body,
-    body_html: html,
+    body_html: null,
     status,
     sent_by: user.id,
     mailgun_id: mailgunId,
