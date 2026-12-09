@@ -35,6 +35,8 @@ export interface MailAddress {
   via_domain: string;
   use_template: boolean;
   custom: boolean;
+  catch_all: boolean; // true: alanın tüm yerel-adlarını karşılar
+  domain: string; // catch_all için eşleşme alanı (ör. destek.eu.com)
   owner: string | null;
   created_at: string;
 }
@@ -45,6 +47,7 @@ export interface Thread {
   subject: string;
   from_name: string;
   from_email: string;
+  to_address: string; // konuşmanın geldiği/gittiği bizim adresimiz (ör. yardim@destek.eu.com)
   folder: Folder;
   starred: boolean;
   read: boolean;

@@ -50,6 +50,12 @@ export default function ComposeDock({
   toast: (msg: string, kind?: "ok" | "warn") => void;
 }) {
   const tx = addresses.filter((a) => a.send && a.active && !a.system);
+  // Catch-all alanı varsa From serbest yazılabilir (ne@destek.eu.com)
+  const catchDomains = addresses
+    .filter((a) => a.catch_all && a.send && a.active)
+    .map((a) => a.domain)
+    .filter(Boolean);
+  const allowFreeFrom = catchDomains.length > 0;
   const [state, setState] = useState<Record<string, WinState>>({});
   const seen = useRef<Set<string>>(new Set());
 
@@ -198,17 +204,37 @@ export default function ComposeDock({
                 )}
                 <div className="flex items-center gap-2 border-b border-line px-3 py-1.5 text-[12.5px]">
                   <span className="w-12 shrink-0 text-[#4b4f58]">Kimden</span>
-                  <select
-                    value={w.from}
-                    onChange={(e) => patch(spec.key, { from: e.target.value })}
-                    className="h-7 min-w-0 flex-1 rounded border border-line bg-white px-1.5 text-[12.5px] font-medium outline-none focus:border-brand"
-                  >
-                    {tx.map((a) => (
-                      <option key={a.id} value={a.address}>
-                        {a.address}
-                      </option>
-                    ))}
-                  </select>
+                  {allowFreeFrom ? (
+                    <>
+                      <input
+                        value={w.from}
+                        onChange={(e) => patch(spec.key, { from: e.target.value })}
+                        list={`from-${spec.key}`}
+                        placeholder={`ad@${catchDomains[0]}`}
+                        className="h-7 min-w-0 flex-1 rounded border border-line bg-white px-1.5 text-[12.5px] font-medium outline-none focus:border-brand"
+                      />
+                      <datalist id={`from-${spec.key}`}>
+                        {tx.map((a) => (
+                          <option key={a.id} value={a.address} />
+                        ))}
+                      </datalist>
+                    </>
+                  ) : (
+                    <select
+                      value={w.from}
+                      onChange={(e) => patch(spec.key, { from: e.target.value })}
+                      className="h-7 min-w-0 flex-1 rounded border border-line bg-white px-1.5 text-[12.5px] font-medium outline-none focus:border-brand"
+                    >
+                      {w.from && !tx.some((a) => a.address === w.from) && (
+                        <option value={w.from}>{w.from}</option>
+                      )}
+                      {tx.map((a) => (
+                        <option key={a.id} value={a.address}>
+                          {a.address}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 {via && (
                   <p className="border-b border-line px-3 py-1 text-[11px] text-[#8a6d1a]">

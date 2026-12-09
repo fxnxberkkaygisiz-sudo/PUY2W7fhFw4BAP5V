@@ -193,7 +193,8 @@ export default function Mailbox({
   function replyThread(t: Thread) {
     if (!canReply) return toast("Yanıt yetkiniz yok", "warn");
     const a = addrById.get(t.address_id);
-    const from = a && a.send ? a.address : txAddrs[0]?.address || "";
+    // Yanıt, iletinin geldiği adresten gitsin (ör. yardim@destek.eu.com)
+    const from = t.to_address || (a && a.send ? a.address : txAddrs[0]?.address || "");
     const lastIn = [...curMsgs].reverse().find((m) => m.direction === "in") || curMsgs[curMsgs.length - 1];
     const body = `\n${sign()}\n\n${lastIn ? quote(lastIn.direction === "out" ? "Siz" : t.from_name, lastIn) : ""}`;
     openCompose({
@@ -209,7 +210,7 @@ export default function Mailbox({
   function forwardThread(t: Thread) {
     if (!canReply) return toast("Yetki yok", "warn");
     const a = addrById.get(t.address_id);
-    const from = a && a.send ? a.address : txAddrs[0]?.address || "";
+    const from = t.to_address || (a && a.send ? a.address : txAddrs[0]?.address || "");
     const last = curMsgs[curMsgs.length - 1];
     const fwd = last
       ? `${sign()}\n\n---------- İletilen ileti ----------\nKimden: ${last.from_name} <${last.from_email}>\nTarih: ${fmtDt(last.created_at)}\nKonu: ${t.subject}\n\n${last.body_text}`
@@ -574,7 +575,7 @@ function ThreadList({
                 </span>
               </span>
               <span className="shrink-0 rounded bg-[#e3eaf0] px-1.5 text-[11.5px] text-[#444746]">
-                {addrById.get(t.address_id)?.address}
+                {t.to_address || addrById.get(t.address_id)?.address}
               </span>
               <span className={`num w-20 shrink-0 whitespace-nowrap text-right text-[12px] ${u ? "font-semibold text-ink" : "text-[#5f6368]"}`}>
                 {fmtRel(t.last_ts)}

@@ -52,14 +52,34 @@ export async function POST(request: NextRequest) {
 
   const supabase = createAdminClient();
 
-  // 3) Alıcı adresi tanı (receive açık, aktif)
-  const { data: addr } = await supabase
-    .from("mail_addresses")
-    .select("*")
-    .eq("address", recipient)
-    .eq("active", true)
-    .eq("receive", true)
-    .maybeSingle();
+  // 3) Alıcı adresi tanı: önce tam eşleşme, yoksa alanın catch-all satırı
+  //    (ne@destek.eu.com → destek.eu.com catch-all). Her iki durumda da
+  //    gerçek alıcı (recipient) konuşmaya to_address olarak yazılır.
+  let addr: { id: string } | null = null;
+  {
+    const { data } = await supabase
+      .from("mail_addresses")
+      .select("id")
+      .eq("address", recipient)
+      .eq("active", true)
+      .eq("receive", true)
+      .maybeSingle();
+    addr = data ?? null;
+    if (!addr) {
+      const recipDomain = recipient.split("@")[1] || "";
+      if (recipDomain) {
+        const { data: ca } = await supabase
+          .from("mail_addresses")
+          .select("id")
+          .eq("catch_all", true)
+          .eq("domain", recipDomain)
+          .eq("active", true)
+          .eq("receive", true)
+          .maybeSingle();
+        addr = ca ?? null;
+      }
+    }
+  }
   if (!addr) {
     // Tanımsız alıcı: kabul et ama yok say (Mailgun tekrar denemesin diye 200)
     return NextResponse.json({ ok: true, ignored: "bilinmeyen alıcı" });
@@ -84,6 +104,7 @@ export async function POST(request: NextRequest) {
     .from("threads")
     .select("id, subject")
     .eq("address_id", addr.id)
+    .eq("to_address", recipient)
     .eq("from_email", fromEmail)
     .in("folder", ["inbox", "archive", "spam", "sent"])
     .order("last_ts", { ascending: false })
@@ -106,6 +127,7 @@ export async function POST(request: NextRequest) {
         subject,
         from_name: fromName,
         from_email: fromEmail,
+        to_address: recipient,
         folder: "inbox",
         read: false,
         status: "open",

@@ -36,6 +36,7 @@ export default function SettingsModal({
   const [iRecv, setIRecv] = useState(true);
   const [iSend, setISend] = useState(true);
   const [iActive, setIActive] = useState(true);
+  const [iCatch, setICatch] = useState(false);
   const [iSig, setISig] = useState("");
 
   function editAddr(a: MailAddress) {
@@ -45,6 +46,7 @@ export default function SettingsModal({
     setIRecv(a.receive);
     setISend(a.send);
     setIActive(a.active);
+    setICatch(a.catch_all);
     setISig(a.signature);
   }
   function resetAddr() {
@@ -54,6 +56,7 @@ export default function SettingsModal({
     setIRecv(true);
     setISend(true);
     setIActive(true);
+    setICatch(false);
     setISig("");
   }
   async function saveAddr() {
@@ -69,6 +72,8 @@ export default function SettingsModal({
       signature: iSig.trim(),
       custom: false,
       system: false,
+      catch_all: iCatch,
+      domain: iCatch ? domOf(a) : "",
     };
     if (iId) {
       const { error } = await supabase.from("mail_addresses").update(payload).eq("id", iId);
@@ -192,6 +197,7 @@ export default function SettingsModal({
                       <span className="block truncate text-[11.5px] text-mute">
                         {a.name} ·{" "}
                         {[a.receive ? "Gelen" : "", a.send ? "Giden" : ""].filter(Boolean).join(" + ") || "—"}
+                        {a.catch_all && ` · catch-all @${a.domain}`}
                         {!a.active && " · pasif"}
                         {a.system && " · sistem"}
                       </span>
@@ -246,7 +252,18 @@ export default function SettingsModal({
                     <input type="checkbox" checked={iActive} onChange={(e) => setIActive(e.target.checked)} className="h-4 w-4 accent-[#144B69]" />
                     Aktif
                   </label>
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={iCatch} onChange={(e) => setICatch(e.target.checked)} className="h-4 w-4 accent-[#144B69]" />
+                    Catch-all
+                  </label>
                 </div>
+                {iCatch && iAddr.includes("@") && (
+                  <p className="mt-1.5 rounded-md bg-canvas px-2.5 py-1.5 text-[11px] leading-relaxed text-[#4b4f58]">
+                    Bu adres, <b>@{domOf(iAddr)}</b> alanına gelen <b>tüm</b> adresleri
+                    (ne@{domOf(iAddr)}) karşılar. Her ileti, geldiği gerçek adrese göre listelenir
+                    ve o adresten yanıtlanır.
+                  </p>
+                )}
                 <label className="mt-2 block">
                   <span className="text-[11.5px] font-medium text-[#4b4f58]">İmza (isteğe bağlı)</span>
                   <textarea

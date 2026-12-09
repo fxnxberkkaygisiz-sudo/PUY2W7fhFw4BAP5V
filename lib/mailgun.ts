@@ -18,6 +18,7 @@ function client() {
 export interface SendInput {
   fromName: string;
   fromAddress: string; // "kim adına" (From). via_domain'den farklıysa alıcı "via" görür.
+  sendingDomain?: string; // Mailgun gönderim alanı; verilmezse env kullanılır
   to: string;
   cc?: string[];
   bcc?: string[];
@@ -35,7 +36,9 @@ export interface SendResult {
 // Mailgun ile e-posta gönderir. Gönderim, MAILGUN_SENDING_DOMAIN (altyapı /
 // "via" alanı) üzerinden yapılır; From başka bir alan olabilir.
 export async function sendMail(input: SendInput): Promise<SendResult> {
-  const domain = process.env.MAILGUN_SENDING_DOMAIN;
+  const domain =
+    (input.sendingDomain && input.sendingDomain.trim()) ||
+    process.env.MAILGUN_SENDING_DOMAIN;
   if (!domain) throw new Error("MAILGUN_SENDING_DOMAIN tanımlı değil");
   const mg = client();
 
